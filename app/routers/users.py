@@ -6,6 +6,7 @@ from app import schemas
 from app.models import User
 from app.models import Item
 from app.database import get_db
+from app.logger import logger
 
 router = APIRouter(prefix="/users", tags=["users"])
 
