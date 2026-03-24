@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app import schemas
 from app.models import Item
 from app.database import get_db
+from app.schemas import ItemUpdate
 
 router = APIRouter(prefix="/items", tags=["items"])
 
@@ -51,6 +52,32 @@ async def read_item(
     item = result.scalar_one_or_none()
     if item is None:
         raise HTTPException(status_code=404, detail="Item not found")
+    return item
+
+@router.put(
+    "/{item_id}",
+    response_model=schemas.Item,
+    summary="Обновление товара",
+    description="Обновляет информацию о товаре"
+)
+async def update_item(
+    item_id: int = Path(..., title="ID товара", ge=1),
+    item_update: ItemUpdate = None,
+    db: AsyncSession = Depends(get_db)
+):
+    # Проверяем существование товара
+    result = await db.execute(select(Item).where(Item.id == item_id))
+    item = result.scalar_one_or_none()
+    if item is None:
+        raise HTTPException(status_code=404, detail="Item not found")
+    
+    # Обновляем поля
+    update_data = item_update.model_dump(exclude_unset=True)
+    for key, value in update_data.items():
+        setattr(item, key, value)
+    
+    await db.commit()
+    await db.refresh(item)
     return item
 
 @router.delete(
