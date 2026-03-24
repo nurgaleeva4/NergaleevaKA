@@ -52,3 +52,28 @@ async def read_item(
     if item is None:
         raise HTTPException(status_code=404, detail="Item not found")
     return item
+
+@router.delete(
+    "/{item_id}",
+    summary="Удаление товара",
+    description="Удаляет товар по ID (проверяет принадлежность пользователю)"
+)
+async def delete_item(
+    item_id: int = Path(..., title="ID товара", ge=1, description="Уникальный идентификатор товара"),
+    user_id: int = Query(..., title="ID пользователя", ge=1, description="ID владельца товара"),
+    db: AsyncSession = Depends(get_db)
+):
+    # Проверяем существование товара и принадлежность пользователю
+    result = await db.execute(
+        select(Item).where(Item.id == item_id, Item.owner_id == user_id)
+    )
+    item = result.scalar_one_or_none()
+    if item is None:
+        raise HTTPException(
+            status_code=404, 
+            detail="Item not found or not owned by this user"
+        )
+    
+    await db.delete(item)
+    await db.commit()
+    return {"ok": True, "message": "Item deleted successfully"}
